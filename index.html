@@ -215,14 +215,15 @@ function hud(){$('dist').textContent=Math.floor(dist)+' m';$('best').textContent
  const a=Math.atan2(pos.x,pos.z)-head0;$('arw').style.transform=`rotate(${-a}rad)`}
 function showOv(a,b,go,big){const T=$('ovT');T.outerHTML=big?`<h1 id="ovT"></h1>`:`<h2 id="ovT"></h2>`;$('ovT').textContent=a;$('ovP').textContent=b;$('go').textContent=go||'はしる';$('share').hidden=true;$('ov').hidden=false;$('pz').hidden=true}
 function hideOv(){$('ov').hidden=true;$('share').hidden=true;$('pz').hidden=false}
-function reset(){pos.x=0;pos.z=0;head0=0;turn=0;spd=mode=='zen'?12:15;alt=0;vy=0;jumps=0;dist=0;bump=0;refresh(true);clearMovers();fillMovers(true);
+function saveBest(){try{localStorage.setItem('meadowBestOpen',JSON.stringify(best))}catch(e){}}
+function reset(){saveBest();pos.x=0;pos.z=0;head0=0;turn=0;spd=mode=='zen'?12:15;alt=0;vy=0;jumps=0;dist=0;bump=0;refresh(true);clearMovers();fillMovers(true);
  cam.position.set(0,hgt(0,9)+3.2,9)}
 function setMode(m){mode=m;$('mZen').setAttribute('aria-pressed',m=='zen');$('mRun').setAttribute('aria-pressed',m=='run');state='ready';paused=false;reset();hud();
  showOv('あの丘の向こうへ',m=='zen'?'転がる干し草やうしをよけながら、好きな方向へ。ぶつかっても大丈夫':'転がる干し草、歩くうし、岩にぶつかったら終わり。どんどん速くなるよ','はしる',true)}
 function jump(){if(paused){paused=false;hideOv();return}
  if(state!='run'){reset();state='run';hideOv();return}
  if(jumps<2){vy=jumps?8:10;jumps++}}
-function pause(){if(state=='run'&&!paused){paused=true;showOv('一時停止','タップかPで再開','つづける');if(mode=='zen')share('のんびり')}}
+function pause(){if(state=='run'&&!paused){paused=true;saveBest();showOv('一時停止','タップかPで再開','つづける');if(mode=='zen')share('のんびり')}}
 cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,t:performance.now(),moved:false,dx:0};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!drag)return;drag.dx=e.clientX-drag.x;if(Math.abs(drag.dx)>12||Math.abs(e.clientY-drag.y)>12)drag.moved=true});
 const end=e=>{if(!drag)return;if(!drag.moved&&performance.now()-drag.t<400)jump();drag=null};
@@ -237,8 +238,9 @@ $('mZen').onclick=e=>{e.stopPropagation();e.currentTarget.blur();setMode('zen')}
 $('go').onclick=e=>{e.stopPropagation();e.currentTarget.blur();jump()};
 $('ov').onclick=()=>jump();
 $('pz').onclick=e=>{e.stopPropagation();e.currentTarget.blur();pause()};
+addEventListener('pagehide',saveBest);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-function crash(){state='over';if(dist>best[mode]){best[mode]=dist;try{localStorage.setItem('meadowBestOpen',JSON.stringify(best))}catch(e){}}hud();showOv(Math.floor(dist)+' m',(dist>=best[mode]&&dist>0?'ベスト更新！':'ベスト '+Math.floor(best[mode])+' m')+'　ぶつかった！','もう一度');
+function crash(){state='over';saveBest();hud();showOv(Math.floor(dist)+' m',(dist>=best[mode]&&dist>0?'ベスト更新！':'ベスト '+Math.floor(best[mode])+' m')+'　ぶつかった！','もう一度');
  share('チャレンジ')}
 function share(m){const sh=$('share'),txt=`「あの丘の向こうへ」${m}モードで ${Math.floor(dist)} m 走った！🐑`;
  sh.href='https://x.com/intent/post?'+new URLSearchParams({text:txt,url:SITE,hashtags:'あの丘の向こうへ'});sh.hidden=false}
@@ -254,7 +256,7 @@ function update(dt){
   const base=mode=='run'?Math.min(36,15+dist*.012):12,slow=keys.ArrowDown||keys.KeyS?.45:1;
   spd+=(base*slow-spd)*Math.min(1,dt*3);if(bump>0){bump-=dt}
   const dx=-S(head0),dz=-Math.cos(head0),step=spd*dt*(bump>0?.3:1);
-  pos.x+=dx*step;pos.z+=dz*step;dist+=step;
+  pos.x+=dx*step;pos.z+=dz*step;dist+=step;if(dist>best[mode])best[mode]=dist;
   if(alt>0||vy>0){vy-=26*dt;alt+=vy*dt;if(alt<=0){alt=0;vy=0;jumps=0}}
   refresh(false);
   const f=dens();
