@@ -109,7 +109,7 @@ for(let i=0;i<(2*G+1)**2;i++){
  const geo=new THREE.PlaneGeometry(CS,CS,SEG,SEG);geo.rotateX(-Math.PI/2);
  geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3));
  const m=new THREE.Mesh(geo,tMat);scene.add(m);
- const FN=500,fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(FN*3),3));
+ const FN=250,fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(FN*3),3));
  const fl=new THREE.Points(fg,fMat);scene.add(fl);
  const og=new THREE.Group();scene.add(og);
  chunks.push({m,geo,fl,fg,FN,og,obs:[],ix:1e9,iz:1e9});
@@ -132,8 +132,10 @@ function build(ch,ix,iz){
   const rock=h2(ix,iz,i+300)<.55,g=new THREE.Group();let r,h;
   if(rock){const s=.8+h2(ix,iz,i+400)*.7;const m=new THREE.Mesh(rockG,rockM);m.scale.set(s*1.1,s*.85,s);m.rotation.y=h2(ix,iz,i)*6;m.position.y=s*.45;g.add(m);r=s;h=s*1.2}
   else{[[-.55,.6,.75],[.5,.6,.7],[0,.95,.8]].forEach(([a,b,q])=>{const m=new THREE.Mesh(bushG,bushM);m.scale.setScalar(q);m.position.set(a,b,0);g.add(m)});g.rotation.y=h2(ix,iz,i+5)*6;r=1.2;h=1.55}
-  g.position.set(x,hgt(x,z)-.1,z);ch.og.add(g);ch.obs.push({x,z,r,h})}
+  g.position.set(x,hgt(x,z)-.1,z);ch.og.add(g);const th=h2(ix,iz,i+600),on=th<dens();g.visible=on;ch.obs.push({x,z,r,h,g,th,on})}
 }
+// obstacles start sparse and reach full density at RAMP metres
+const dens=()=>.04+.96*Math.min(1,dist/(mode=='run'?1000:1500));
 let cix=1e9,ciz=1e9;
 function refresh(force){
  const ix=Math.round(pos.x/CS),iz=Math.round(pos.z/CS);
@@ -191,7 +193,7 @@ function spawnMover(near){
  o.sh=new THREE.Mesh(shG,shM);o.sh.rotation.x=-Math.PI/2;o.sh.scale.setScalar(o.r);scene.add(o.sh);
  o.g.rotation.y=o.dir;scene.add(o.g);movers.push(o)}
 function clearMovers(){movers.forEach(o=>{scene.remove(o.g);scene.remove(o.sh)});movers=[]}
-function fillMovers(near){const M=mode=='run'?12:8;while(movers.length<M)spawnMover(near)}
+function fillMovers(near){const M=Math.floor((mode=='run'?12:8)*dens());while(movers.length<M)spawnMover(near)}
 function moveMovers(dt){
  for(const o of movers){
   if(o.k=='hay'){o.x-=Math.sin(o.dir)*o.v*dt;o.z-=Math.cos(o.dir)*o.v*dt;o.roll.rotation.x-=o.v*dt/1.05}
@@ -255,8 +257,10 @@ function update(dt){
   pos.x+=dx*step;pos.z+=dz*step;dist+=step;
   if(alt>0||vy>0){vy-=26*dt;alt+=vy*dt;if(alt<=0){alt=0;vy=0;jumps=0}}
   refresh(false);
+  const f=dens();
+  for(const c of chunks)for(const o of c.obs){const w=o.th<f;if(w!=o.on&&Math.hypot(o.x-pos.x,o.z-pos.z)>160){o.on=w;o.g.visible=w}}
   for(const c of chunks){if(Math.abs(c.ix*CS-pos.x)>CS*1.2||Math.abs(c.iz*CS-pos.z)>CS*1.2)continue;
-   for(const o of c.obs){const ex=pos.x-o.x,ez=pos.z-o.z,d=Math.hypot(ex,ez),rr=o.r+.55;
+   for(const o of c.obs){if(!o.on)continue;const ex=pos.x-o.x,ez=pos.z-o.z,d=Math.hypot(ex,ez),rr=o.r+.55;
     if(d<rr&&alt<o.h-.2){if(mode=='run'){crash();return}
      pos.x=o.x+ex/(d||1)*rr;pos.z=o.z+ez/(d||1)*rr;if(bump<=0)bump=.35}}}
   moveMovers(dt);
