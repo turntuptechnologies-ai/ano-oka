@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>あの丘の向こうへ</title>
+<meta name="description" content="青空と緑の丘がどこまでも続く3Dの草原を、ひつじが好きな方向へ走り続けるブラウザゲーム。転がる干し草や歩き回るうしをよけたり飛び越えたり。">
+<meta property="og:title" content="あの丘の向こうへ">
+<meta property="og:description" content="3Dの草原を、ひつじが好きな方向へ走り続けるブラウザゲーム。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://turntuptechnologies-ai.github.io/ano-oka/">
+<meta property="og:image" content="https://turntuptechnologies-ai.github.io/ano-oka/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2456e0">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2456e0,#0c1f5c);--ink:#fff;--ac:#ffd400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);overflow:hidden;font:16px/1.55 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.stage{position:relative;height:100vh;height:100dvh;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:linear-gradient(#2350e0,#a8c4f4 55%,#3d8c0e 55%)}
+canvas{display:block;width:100%;height:100%;cursor:pointer}
+.hud{position:absolute;top:max(12px,env(safe-area-inset-top));left:16px;right:16px;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;pointer-events:none;font-weight:800;text-shadow:0 2px 8px rgba(0,40,120,.5)}
+.hud b{font-size:clamp(24px,4vw,34px);line-height:1}
+.hud small{display:block;font-size:13px;font-weight:500;opacity:.9}
+.hud .mid{text-align:center;font-size:15px}.arw{display:inline-block;font-size:18px;line-height:1}
+.hud .r{display:flex;justify-content:flex-end;align-items:start;gap:12px;text-align:right}
+.icon{pointer-events:auto;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font:800 15px/1 inherit;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.ov{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;cursor:pointer;background:radial-gradient(ellipse 60% 45% at 50% 45%,rgba(10,40,140,.38),rgba(10,40,140,0)),linear-gradient(rgba(10,40,140,.2),rgba(10,40,140,0) 45%,rgba(0,30,0,.25))}
+.ov[hidden]{display:none}
+.ov h1,.ov h2{margin:0;font-weight:800;line-height:1.05;text-shadow:0 4px 24px rgba(0,30,110,.55)}
+.ov h1{font-size:clamp(40px,8vw,84px)}.ov h2{font-size:clamp(44px,9vw,90px)}
+.sub{margin:10px auto 22px;max-width:30em;font-size:17px;font-weight:500;text-shadow:0 2px 8px rgba(0,30,110,.6)}
+.modes{display:inline-flex;gap:4px;background:rgba(255,255,255,.2);padding:4px;border-radius:999px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.modes button{font:inherit;font-size:15px;border:0;border-radius:999px;min-height:44px;padding:0 20px;background:transparent;color:#fff;cursor:pointer}
+.modes button[aria-pressed=true]{background:#fff;color:#2456e0;font-weight:800}
+.go{display:block;margin:18px auto 0;font:inherit;font-weight:800;font-size:20px;border:0;border-radius:999px;min-height:56px;padding:0 44px;background:#ffd400;color:#173a7a;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.share{display:inline-flex;align-items:center;margin:12px auto 0;min-height:44px;padding:0 24px;border-radius:999px;background:#000;color:#fff;font-weight:800;font-size:16px;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.share[hidden]{display:none}
+button:focus-visible,.share:focus-visible{outline:3px solid #ffd400;outline-offset:3px}
+.keys{margin:22px auto 0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:14px;max-width:560px;text-shadow:0 1px 6px rgba(0,30,110,.6)}
+kbd{font:inherit;background:rgba(255,255,255,.25);padding:1px 7px;border-radius:6px}
+.touch{display:none}
+@media (pointer:coarse){.touch{display:flex}.desk{display:none}}
+</style>
+<main class="stage">
+<canvas id="g" aria-label="3Dの草原を自由に走るひつじのゲーム画面"></canvas>
+<div class="hud"><div><small>走ったきょり</small><b id="dist">0 m</b></div><div class="mid"><small>スタート地点</small><span class="arw" id="arw">▲</span> <span id="home">0 m</span></div><div class="r"><div><small>ベスト</small><b id="best">0 m</b></div><button class="icon" id="pz" aria-label="一時停止">II</button></div></div>
+<div class="ov" id="ov">
+<div>
+<h1 id="ovT">あの丘の向こうへ</h1>
+<p class="sub" id="ovP">3Dの草原を準備しています…</p>
+<div class="modes" role="group" aria-label="モード"><button id="mZen" aria-pressed="true">のんびり</button><button id="mRun" aria-pressed="false">チャレンジ</button></div>
+<button class="go" id="go">はしる</button>
+<a class="share" id="share" hidden target="_blank" rel="noopener">𝕏 でポスト</a>
+<div class="keys desk"><span><kbd>←</kbd><kbd>→</kbd> 曲がる</span><span><kbd>Space</kbd> ジャンプ（2段OK）</span><span><kbd>↓</kbd> ゆっくり</span><span><kbd>P</kbd> 一時停止</span></div>
+<div class="keys touch"><span>押したまま左右にドラッグで曲がる</span><span>タップでジャンプ（2段OK）</span></div>
+</div>
+</div>
+</main>
+<script src="vendor/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('g');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+const scene=new THREE.Scene();
+const FOG=0xa9c6f5;scene.fog=new THREE.Fog(FOG,110,400);
+const cam=new THREE.PerspectiveCamera(55,1,.1,2000);
+function size(){const w=cv.clientWidth,h=cv.clientHeight;if(!w)return;R.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?70:55;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(cv);
+
+// sky
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1200,32,16),new THREE.ShaderMaterial({side:THREE.BackSide,fog:false,depthWrite:false,
+ uniforms:{top:{value:new THREE.Color(0x1f4fe0)},mid:{value:new THREE.Color(0x4a80f2)},bot:{value:new THREE.Color(FOG)}},
+ vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'uniform vec3 top,mid,bot;varying vec3 p;void main(){float y=max(p.y,0.);vec3 c=mix(bot,mid,smoothstep(0.,.12,y));c=mix(c,top,smoothstep(.12,.55,y));gl_FragColor=vec4(c,1.);}'}));
+sky.renderOrder=-1;scene.add(sky);
+scene.add(new THREE.HemisphereLight(0xd8e6ff,0x1f400a,.38));
+const sun=new THREE.DirectionalLight(0xfffbe6,.85);sun.position.set(-80,70,-60);scene.add(sun);
+
+// world
+const S=Math.sin;
+const hgt=(x,z)=>S(z*.011)*6+S(z*.027+x*.018)*2.4+S(x*.014+1)*5+S((x+z)*.0055)*9+S(x*.04-z*.006)*1.2+S((x-z)*.0031+2)*7;
+const hash=n=>{n=S(n*127.1)*43758.5453;return n-Math.floor(n)};
+const h2=(a,b,c)=>hash(a*12.9898+b*78.233+c*37.719);
+
+const CS=120,SEG=36,G=3; // chunks from -G..G
+const tMat=new THREE.MeshLambertMaterial({vertexColors:true});
+const fMat=new THREE.PointsMaterial({color:0xfff23a,size:.3,sizeAttenuation:true});
+const cA=new THREE.Color(0x3d8c0e),cB=new THREE.Color(0x5daa16),cD=new THREE.Color(0x1f5206),tmp=new THREE.Color();
+const rockG=new THREE.DodecahedronGeometry(1,0),rockM=new THREE.MeshLambertMaterial({color:0x8c9198,flatShading:true});
+const bushG=new THREE.SphereGeometry(1,12,8),bushM=new THREE.MeshLambertMaterial({color:0x1d4a08});
+const chunks=[];
+let mode='zen';
+for(let i=0;i<(2*G+1)**2;i++){
+ const geo=new THREE.PlaneGeometry(CS,CS,SEG,SEG);geo.rotateX(-Math.PI/2);
+ geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3));
+ const m=new THREE.Mesh(geo,tMat);scene.add(m);
+ const FN=500,fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(FN*3),3));
+ const fl=new THREE.Points(fg,fMat);scene.add(fl);
+ const og=new THREE.Group();scene.add(og);
+ chunks.push({m,geo,fl,fg,FN,og,obs:[],ix:1e9,iz:1e9});
+}
+function build(ch,ix,iz){
+ ch.ix=ix;ch.iz=iz;const ox=ix*CS,oz=iz*CS;
+ ch.m.position.set(ox,0,oz);ch.fl.position.set(ox,0,oz);
+ const p=ch.geo.attributes.position,c=ch.geo.attributes.color;
+ for(let i=0;i<p.count;i++){const x=ox+p.getX(i),z=oz+p.getZ(i),y=hgt(x,z);p.setY(i,y);
+  const n=.5+.5*S(x*.09+z*.05)*S(z*.13-x*.03);tmp.copy(cA).lerp(cB,n*.6);
+  const d=Math.max(0,Math.min(1,(-y+4)/14));tmp.lerp(cD,d*.6);c.setXYZ(i,tmp.r,tmp.g,tmp.b)}
+ p.needsUpdate=true;c.needsUpdate=true;ch.geo.computeVertexNormals();ch.geo.computeBoundingSphere();
+ const fp=ch.fg.attributes.position;
+ for(let i=0;i<ch.FN;i++){const x=(h2(ix,iz,i)-.5)*CS,z=(h2(iz,ix,i+.5)-.5)*CS;fp.setXYZ(i,x,hgt(ox+x,oz+z)+.15,z)}
+ fp.needsUpdate=true;ch.fg.computeBoundingSphere();
+ ch.og.clear();ch.obs=[];
+ const n=mode=='run'?4:2;
+ for(let i=0;i<n;i++){const x=ox+(h2(ix,iz,i+100)-.5)*CS,z=oz+(h2(iz,ix,i+200)-.5)*CS;
+  if(x*x+z*z<400)continue;
+  const rock=h2(ix,iz,i+300)<.55,g=new THREE.Group();let r,h;
+  if(rock){const s=.8+h2(ix,iz,i+400)*.7;const m=new THREE.Mesh(rockG,rockM);m.scale.set(s*1.1,s*.85,s);m.rotation.y=h2(ix,iz,i)*6;m.position.y=s*.45;g.add(m);r=s;h=s*1.2}
+  else{[[-.55,.6,.75],[.5,.6,.7],[0,.95,.8]].forEach(([a,b,q])=>{const m=new THREE.Mesh(bushG,bushM);m.scale.setScalar(q);m.position.set(a,b,0);g.add(m)});g.rotation.y=h2(ix,iz,i+5)*6;r=1.2;h=1.55}
+  g.position.set(x,hgt(x,z)-.1,z);ch.og.add(g);ch.obs.push({x,z,r,h})}
+}
+let cix=1e9,ciz=1e9;
+function refresh(force){
+ const ix=Math.round(pos.x/CS),iz=Math.round(pos.z/CS);
+ if(!force&&ix==cix&&iz==ciz)return;cix=ix;ciz=iz;
+ const need=new Set();for(let a=-G;a<=G;a++)for(let b=-G;b<=G;b++)need.add((ix+a)+','+(iz+b));
+ const free=[];
+ for(const c of chunks){const k=c.ix+','+c.iz;if(!force&&need.has(k))need.delete(k);else free.push(c)}
+ for(const k of need){const [a,b]=k.split(',').map(Number);build(free.pop(),a,b)}
+}
+
+// clouds
+function puffTex(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ for(let i=0;i<10;i++){const x=50+hash(i+1)*156,y=110+(hash(i+2)-.5)*50-(1-Math.abs(x-128)/128)*30,r=38+hash(i+3)*34;
+  const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.55,'rgba(255,255,255,.9)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+ return new THREE.CanvasTexture(c)}
+const cTex=puffTex(),clouds=[];
+for(let i=0;i<60;i++){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:cTex,fog:false,depthWrite:false,transparent:true,opacity:.95}));
+ const s=45+hash(i)*60,wisp=i%5==0;sp.scale.set(wisp?s*4:s*1.6,wisp?s*.45:s,1);sp.userData.op=wisp?.55:.95;
+ sp.position.set((hash(i+5)-.5)*1600,70+hash(i+9)*90,(hash(i+3)-.5)*1600);scene.add(sp);clouds.push(sp)}
+
+// sheep
+const sheep=new THREE.Group(),body=new THREE.Group();sheep.add(body);scene.add(sheep);
+const wool=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x606060}),dark=new THREE.MeshLambertMaterial({color:0x2b2b33});
+[[0,1.05,0,.62],[-.35,1.1,.3,.5],[.35,1.1,.3,.5],[-.35,1.1,-.3,.5],[.35,1.1,-.3,.5],[0,1.4,0,.5],[0,1.05,.55,.48],[0,1.25,-.45,.48]].forEach(([x,y,z,r])=>{const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),wool);m.position.set(x,y,z);body.add(m)});
+const head=new THREE.Mesh(new THREE.SphereGeometry(.34,14,10),dark);head.scale.set(.9,1,1.15);head.position.set(0,1.4,-.9);body.add(head);
+const tuft=new THREE.Mesh(new THREE.SphereGeometry(.24,12,8),wool);tuft.position.set(0,1.68,-.82);body.add(tuft);
+[-1,1].forEach(s=>{const e=new THREE.Mesh(new THREE.SphereGeometry(.12,8,6),dark);e.scale.set(1.8,.6,1);e.position.set(s*.34,1.55,-.78);body.add(e)});
+const legs=[];[[-.3,-.4],[.3,-.4],[-.3,.4],[.3,.4]].forEach(([x,z])=>{const piv=new THREE.Group();piv.position.set(x,.75,z);const l=new THREE.Mesh(new THREE.CylinderGeometry(.08,.07,.75,8),dark);l.position.y=-.37;piv.add(l);body.add(piv);legs.push(piv)});
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.9,20),new THREE.MeshBasicMaterial({color:0x0a3008,transparent:true,opacity:.28,depthWrite:false}));shadow.rotation.x=-Math.PI/2;scene.add(shadow);
+
+
+// moving obstacles: rolling hay bales and wandering cows
+const hayG=new THREE.CylinderGeometry(1.05,1.05,1.7,18);hayG.rotateZ(Math.PI/2);
+const hayM=new THREE.MeshLambertMaterial({color:0xe0b84a,emissive:0x2a1c00}),bandM=new THREE.MeshLambertMaterial({color:0x9a6a1e});
+const bandG=new THREE.TorusGeometry(1.07,.06,6,20);bandG.rotateY(Math.PI/2);
+const cowW=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x404040}),cowB=new THREE.MeshLambertMaterial({color:0x26262c}),cowP=new THREE.MeshLambertMaterial({color:0xf0a6a6});
+const shG=new THREE.CircleGeometry(1,16),shM=new THREE.MeshBasicMaterial({color:0x0a3008,transparent:true,opacity:.25,depthWrite:false});
+function box(w,h,d,m,x,y,z,p){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);p.add(b);return b}
+function makeHay(){const g=new THREE.Group(),r=new THREE.Group();g.add(r);r.position.y=1.05;
+ r.add(new THREE.Mesh(hayG,hayM));[-.5,.5].forEach(x=>{const b=new THREE.Mesh(bandG,bandM);b.position.x=x;r.add(b)});
+ return{g,roll:r,k:'hay',r:1.25,h:2.1,legs:[]}}
+function makeCow(){const g=new THREE.Group(),b=new THREE.Group();g.add(b);
+ box(1.1,1,2,cowW,0,1.5,0,b);box(1.12,.6,.7,cowB,0,1.65,.3,b);box(.6,.5,.5,cowB,.3,1.4,-.5,b);
+ box(.7,.7,.8,cowW,0,1.85,-1.25,b);box(.72,.35,.3,cowP,0,1.65,-1.65,b);
+ [-1,1].forEach(s=>{box(.35,.12,.15,cowB,s*.48,2.1,-1.1,b);box(.08,.25,.08,cowW,s*.22,2.3,-1.1,b)});
+ const legs=[];[[-.35,-.7],[.35,-.7],[-.35,.7],[.35,.7]].forEach(([x,z])=>{const p=new THREE.Group();p.position.set(x,1.05,z);box(.24,1.05,.24,cowW,0,-.52,0,p);box(.26,.18,.26,cowB,0,-.98,0,p);b.add(p);legs.push(p)});
+ return{g,k:'cow',r:1.35,h:2.2,legs}}
+let movers=[];
+function spawnMover(near){
+ const hay=Math.random()<(mode=='run'?.6:.45),o=hay?makeHay():makeCow();
+ const a=head0+(Math.random()-.5)*2.4,d=near?60+Math.random()*90:110+Math.random()*60;
+ o.x=pos.x-Math.sin(a)*d;o.z=pos.z-Math.cos(a)*d;
+ if(hay){const fx=pos.x-Math.sin(head0)*d*.6,fz=pos.z-Math.cos(head0)*d*.6;o.dir=Math.atan2(-(fx-o.x),-(fz-o.z))+(Math.random()-.5)*.9;o.v=(mode=='run'?8:5)+Math.random()*5}
+ else{o.dir=Math.random()*6.28;o.v=0;o.tv=2.5;o.timer=1+Math.random()*3;o.ph=Math.random()*6}
+ o.sh=new THREE.Mesh(shG,shM);o.sh.rotation.x=-Math.PI/2;o.sh.scale.setScalar(o.r);scene.add(o.sh);
+ o.g.rotation.y=o.dir;scene.add(o.g);movers.push(o)}
+function clearMovers(){movers.forEach(o=>{scene.remove(o.g);scene.remove(o.sh)});movers=[]}
+function fillMovers(near){const M=mode=='run'?12:8;while(movers.length<M)spawnMover(near)}
+function moveMovers(dt){
+ for(const o of movers){
+  if(o.k=='hay'){o.x-=Math.sin(o.dir)*o.v*dt;o.z-=Math.cos(o.dir)*o.v*dt;o.roll.rotation.x-=o.v*dt/1.05}
+  else{o.timer-=dt;if(o.timer<=0){o.timer=2+Math.random()*4;o.tv=Math.random()<.3?0:2+Math.random()*2.5;o.turn=(Math.random()-.5)*1.4}
+   o.v+=(o.tv-o.v)*Math.min(1,dt*2);o.dir+=(o.turn||0)*dt;o.x-=Math.sin(o.dir)*o.v*dt;o.z-=Math.cos(o.dir)*o.v*dt;
+   o.ph+=o.v*dt*3;o.legs.forEach((l,i)=>l.rotation.x=S(o.ph+(i==0||i==3?0:Math.PI))*.5*Math.min(1,o.v))}
+  const y=hgt(o.x,o.z);o.g.position.set(o.x,y,o.z);o.g.rotation.y=o.dir;o.sh.position.set(o.x,y+.06,o.z);
+  o.dead=Math.hypot(o.x-pos.x,o.z-pos.z)>200}
+ movers=movers.filter(o=>{if(o.dead){scene.remove(o.g);scene.remove(o.sh)}return!o.dead});
+ fillMovers(false)}
+
+// state
+const pos={x:0,z:0};
+let state='ready',paused=false,head0=0,turn=0,spd=0,alt=0,vy=0,jumps=0,t=0,dist=0,bump=0,best={zen:0,run:0};
+const keys={};let drag=null;
+try{best=Object.assign(best,JSON.parse(localStorage.getItem('meadowBestOpen')||'{}'))}catch(e){}
+function hud(){$('dist').textContent=Math.floor(dist)+' m';$('best').textContent=Math.floor(best[mode])+' m';
+ $('home').textContent=Math.floor(Math.hypot(pos.x,pos.z))+' m';
+ const a=Math.atan2(pos.x,pos.z)-head0;$('arw').style.transform=`rotate(${-a}rad)`}
+function showOv(a,b,go,big){const T=$('ovT');T.outerHTML=big?`<h1 id="ovT"></h1>`:`<h2 id="ovT"></h2>`;$('ovT').textContent=a;$('ovP').textContent=b;$('go').textContent=go||'はしる';$('share').hidden=true;$('ov').hidden=false;$('pz').hidden=true}
+function hideOv(){$('ov').hidden=true;$('pz').hidden=false}
+function reset(){pos.x=0;pos.z=0;head0=0;turn=0;spd=mode=='zen'?12:15;alt=0;vy=0;jumps=0;dist=0;bump=0;refresh(true);clearMovers();fillMovers(true);
+ cam.position.set(0,hgt(0,9)+3.2,9)}
+function setMode(m){mode=m;$('mZen').setAttribute('aria-pressed',m=='zen');$('mRun').setAttribute('aria-pressed',m=='run');state='ready';paused=false;reset();hud();
+ showOv('あの丘の向こうへ',m=='zen'?'転がる干し草やうしをよけながら、好きな方向へ。ぶつかっても大丈夫':'転がる干し草、歩くうし、岩にぶつかったら終わり。どんどん速くなるよ','はしる',true)}
+function jump(){if(paused){paused=false;hideOv();return}
+ if(state!='run'){reset();state='run';hideOv();return}
+ if(jumps<2){vy=jumps?8:10;jumps++}}
+function pause(){if(state=='run'&&!paused){paused=true;showOv('一時停止','タップかPで再開','つづける')}}
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,t:performance.now(),moved:false,dx:0};try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;drag.dx=e.clientX-drag.x;if(Math.abs(drag.dx)>12||Math.abs(e.clientY-drag.y)>12)drag.moved=true});
+const end=e=>{if(!drag)return;if(!drag.moved&&performance.now()-drag.t<400)jump();drag=null};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',()=>drag=null);
+addEventListener('keydown',e=>{if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.key=='Enter'))return;
+ if(['ArrowLeft','ArrowRight','ArrowDown','KeyA','KeyD','KeyS'].includes(e.code)){e.preventDefault();keys[e.code]=1}
+ else if(e.code=='Space'||e.code=='ArrowUp'||e.code=='KeyW'){e.preventDefault();if(!e.repeat)jump()}
+ else if(e.code=='KeyP'||e.code=='Escape'){paused?jump():pause()}});
+addEventListener('keyup',e=>{keys[e.code]=0});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0});
+$('mZen').onclick=e=>{e.stopPropagation();e.currentTarget.blur();setMode('zen')};$('mRun').onclick=e=>{e.stopPropagation();e.currentTarget.blur();setMode('run')};
+$('go').onclick=e=>{e.stopPropagation();e.currentTarget.blur();jump()};
+$('ov').onclick=()=>jump();
+$('pz').onclick=e=>{e.stopPropagation();e.currentTarget.blur();pause()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+function crash(){state='over';if(dist>best[mode]){best[mode]=dist;try{localStorage.setItem('meadowBestOpen',JSON.stringify(best))}catch(e){}}hud();showOv(Math.floor(dist)+' m',(dist>=best[mode]&&dist>0?'ベスト更新！':'ベスト '+Math.floor(best[mode])+' m')+'　ぶつかった！','もう一度');
+ const sh=$('share'),txt=`「あの丘の向こうへ」チャレンジモードで ${Math.floor(dist)} m 走った！🐑`;
+ sh.href='https://x.com/intent/post?'+new URLSearchParams({text:txt,url:SITE,hashtags:'あの丘の向こうへ'});sh.hidden=false}
+const SITE='https://turntuptechnologies-ai.github.io/ano-oka/';
+$('share').onclick=e=>e.stopPropagation();
+
+function update(dt){
+ t+=dt;const run=state=='run'&&!paused;
+ if(run){
+  let want=(keys.ArrowLeft||keys.KeyA?1:0)-(keys.ArrowRight||keys.KeyD?1:0);
+  if(drag&&drag.moved)want=Math.max(-1,Math.min(1,-drag.dx/90));
+  turn+=(want-turn)*Math.min(1,dt*8);head0+=turn*dt*1.9;
+  const base=mode=='run'?Math.min(36,15+dist*.012):12,slow=keys.ArrowDown||keys.KeyS?.45:1;
+  spd+=(base*slow-spd)*Math.min(1,dt*3);if(bump>0){bump-=dt}
+  const dx=-S(head0),dz=-Math.cos(head0),step=spd*dt*(bump>0?.3:1);
+  pos.x+=dx*step;pos.z+=dz*step;dist+=step;
+  if(alt>0||vy>0){vy-=26*dt;alt+=vy*dt;if(alt<=0){alt=0;vy=0;jumps=0}}
+  refresh(false);
+  for(const c of chunks){if(Math.abs(c.ix*CS-pos.x)>CS*1.2||Math.abs(c.iz*CS-pos.z)>CS*1.2)continue;
+   for(const o of c.obs){const ex=pos.x-o.x,ez=pos.z-o.z,d=Math.hypot(ex,ez),rr=o.r+.55;
+    if(d<rr&&alt<o.h-.2){if(mode=='run'){crash();return}
+     pos.x=o.x+ex/(d||1)*rr;pos.z=o.z+ez/(d||1)*rr;if(bump<=0)bump=.35}}}
+  moveMovers(dt);
+  for(const o of movers){const ex=pos.x-o.x,ez=pos.z-o.z,d=Math.hypot(ex,ez),rr=o.r+.55;
+   if(d<rr&&alt<o.h-.2){if(mode=='run'){crash();return}
+    pos.x=o.x+ex/(d||1)*rr;pos.z=o.z+ez/(d||1)*rr;if(bump<=0)bump=.35}}
+  hud();
+ }
+ const dx=-S(head0),dz=-Math.cos(head0);
+ const gy=hgt(pos.x,pos.z),slope=Math.atan2(hgt(pos.x+dx,pos.z+dz)-hgt(pos.x-dx,pos.z-dz),2);
+ sheep.position.set(pos.x,gy+alt,pos.z);sheep.rotation.y=head0;
+ body.rotation.x=alt>0?.15:slope*.9;body.rotation.z=turn*.18;
+ const ph=run?t*spd*.9:0,amp=alt>0?.25:.7;
+ legs.forEach((l,i)=>l.rotation.x=S(ph+(i==0||i==3?0:Math.PI))*amp*(run?1:0));
+ body.position.y=run&&alt==0?Math.abs(S(ph))*.12:0;
+ shadow.position.set(pos.x,gy+.05,pos.z);shadow.scale.setScalar(Math.max(.4,1-alt/8));shadow.material.opacity=.28-Math.min(.18,alt/30);
+ // camera behind
+ const k=Math.min(1,dt*4),tx=pos.x-dx*9,tz=pos.z-dz*9,ty=Math.max(hgt(tx,tz),gy)+3.2;
+ cam.position.x+=(tx-cam.position.x)*k;cam.position.z+=(tz-cam.position.z)*k;cam.position.y+=(ty-cam.position.y)*Math.min(1,dt*3);
+ cam.lookAt(pos.x+dx*20,gy+alt*.4+5.5,pos.z+dz*20);
+ sky.position.copy(cam.position);
+ for(const c of clouds){c.position.x-=dt*1.5;
+  const ex=c.position.x-cam.position.x,ez=c.position.z-cam.position.z;
+  if(ex>800)c.position.x-=1600;else if(ex<-800)c.position.x+=1600;
+  if(ez>800)c.position.z-=1600;else if(ez<-800)c.position.z+=1600;
+  const d=Math.hypot(c.position.x-cam.position.x,c.position.z-cam.position.z),f=Math.max(0,Math.min(1,(d-380)/200));c.material.opacity=c.userData.op*f*f}
+}
+let last=performance.now();
+function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;update(dt);R.render(scene,cam);requestAnimationFrame(loop)}
+size();setMode('zen');requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

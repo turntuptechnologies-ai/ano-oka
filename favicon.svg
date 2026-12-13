@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <clipPath id="c"><rect width="64" height="64" rx="14"/></clipPath>
+  <g clip-path="url(#c)">
+    <rect width="64" height="64" fill="#2456e0"/>
+    <path d="M0 36 C12 24 26 24 40 32 C50 37 57 33 64 29 V64 H0Z" fill="#5daa16"/>
+    <path d="M0 46 C14 38 30 39 44 45 C52 48 58 47 64 44 V64 H0Z" fill="#3d8c0e"/>
+  </g>
+</svg>
