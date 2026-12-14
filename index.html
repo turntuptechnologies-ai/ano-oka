@@ -39,6 +39,8 @@ canvas{display:block;width:100%;height:100%;cursor:pointer}
 .icon{pointer-events:auto;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font:800 15px/1 inherit;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .ov{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;cursor:pointer;background:radial-gradient(ellipse 60% 45% at 50% 45%,rgba(10,40,140,.38),rgba(10,40,140,0)),linear-gradient(rgba(10,40,140,.2),rgba(10,40,140,0) 45%,rgba(0,30,0,.25))}
 .ov[hidden]{display:none}
+.alert{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + 64px);left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:999px;background:#e8322a;color:#fff;font-weight:800;font-size:16px;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.alert[hidden]{display:none}
 .ov h1,.ov h2{margin:0;font-weight:800;line-height:1.05;text-shadow:0 4px 24px rgba(0,30,110,.55)}
 .ov h1{font-size:clamp(40px,8vw,84px)}.ov h2{font-size:clamp(44px,9vw,90px)}
 .sub{margin:10px auto 22px;max-width:30em;font-size:17px;font-weight:500;text-shadow:0 2px 8px rgba(0,30,110,.6)}
@@ -57,6 +59,7 @@ kbd{font:inherit;background:rgba(255,255,255,.25);padding:1px 7px;border-radius:
 <main class="stage">
 <canvas id="g" aria-label="3Dの草原を自由に走るひつじのゲーム画面"></canvas>
 <div class="hud"><div><small>走ったきょり</small><b id="dist">0 m</b></div><div class="mid"><small>スタート地点</small><span class="arw" id="arw">▲</span> <span id="home">0 m</span></div><div class="r"><div><small>ベスト</small><b id="best">0 m</b></div><button class="icon" id="pz" aria-label="一時停止">II</button></div></div>
+<div class="alert" id="alert" hidden>オオカミが追ってくる！</div>
 <div class="ov" id="ov">
 <div>
 <h1 id="ovT">あの丘の向こうへ</h1>
@@ -167,13 +170,17 @@ const legs=[];[[-.3,-.4],[.3,-.4],[-.3,.4],[.3,.4]].forEach(([x,z])=>{const piv=
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(.9,20),new THREE.MeshBasicMaterial({color:0x0a3008,transparent:true,opacity:.28,depthWrite:false}));shadow.rotation.x=-Math.PI/2;scene.add(shadow);
 
 
-// moving obstacles: rolling hay bales and wandering cows
+// moving obstacles: rolling hay bales, wandering cows and pigs, galloping horses, chasing wolves
 const hayG=new THREE.CylinderGeometry(1.05,1.05,1.7,18);hayG.rotateZ(Math.PI/2);
 const hayM=new THREE.MeshLambertMaterial({color:0xe0b84a,emissive:0x2a1c00}),bandM=new THREE.MeshLambertMaterial({color:0x9a6a1e});
 const bandG=new THREE.TorusGeometry(1.07,.06,6,20);bandG.rotateY(Math.PI/2);
 const cowW=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x404040}),cowB=new THREE.MeshLambertMaterial({color:0x26262c}),cowP=new THREE.MeshLambertMaterial({color:0xf0a6a6});
+const pigM=new THREE.MeshLambertMaterial({color:0xf5a8b8,emissive:0x3a1820}),pigD=new THREE.MeshLambertMaterial({color:0xd9788e});
+const horM=new THREE.MeshLambertMaterial({color:0x8a5a32,emissive:0x1a0c04}),horD=new THREE.MeshLambertMaterial({color:0x3a2414});
+const wolM=new THREE.MeshLambertMaterial({color:0x7d838c,emissive:0x15181c}),wolL=new THREE.MeshLambertMaterial({color:0xc9cdd2}),wolE=new THREE.MeshBasicMaterial({color:0xffd23a});
 const shG=new THREE.CircleGeometry(1,16),shM=new THREE.MeshBasicMaterial({color:0x0a3008,transparent:true,opacity:.25,depthWrite:false});
 function box(w,h,d,m,x,y,z,p){const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);p.add(b);return b}
+function legSet(p,pts,y,w,len,m,foot){return pts.map(([x,z])=>{const q=new THREE.Group();q.position.set(x,y,z);box(w,len,w,m,0,-len/2,0,q);if(foot)box(w*1.08,.16,w*1.08,foot,0,-len+.08,0,q);p.add(q);return q})}
 function makeHay(){const g=new THREE.Group(),r=new THREE.Group();g.add(r);r.position.y=1.05;
  r.add(new THREE.Mesh(hayG,hayM));[-.5,.5].forEach(x=>{const b=new THREE.Mesh(bandG,bandM);b.position.x=x;r.add(b)});
  return{g,roll:r,k:'hay',r:1.25,h:2.1,legs:[]}}
@@ -181,28 +188,66 @@ function makeCow(){const g=new THREE.Group(),b=new THREE.Group();g.add(b);
  box(1.1,1,2,cowW,0,1.5,0,b);box(1.12,.6,.7,cowB,0,1.65,.3,b);box(.6,.5,.5,cowB,.3,1.4,-.5,b);
  box(.7,.7,.8,cowW,0,1.85,-1.25,b);box(.72,.35,.3,cowP,0,1.65,-1.65,b);
  [-1,1].forEach(s=>{box(.35,.12,.15,cowB,s*.48,2.1,-1.1,b);box(.08,.25,.08,cowW,s*.22,2.3,-1.1,b)});
- const legs=[];[[-.35,-.7],[.35,-.7],[-.35,.7],[.35,.7]].forEach(([x,z])=>{const p=new THREE.Group();p.position.set(x,1.05,z);box(.24,1.05,.24,cowW,0,-.52,0,p);box(.26,.18,.26,cowB,0,-.98,0,p);b.add(p);legs.push(p)});
- return{g,k:'cow',r:1.35,h:2.2,legs}}
+ return{g,k:'cow',r:1.35,h:2.2,legs:legSet(b,[[-.35,-.7],[.35,-.7],[-.35,.7],[.35,.7]],1.05,.24,1.05,cowW,cowB)}}
+function makePig(){const g=new THREE.Group(),b=new THREE.Group();g.add(b);
+ box(.85,.7,1.3,pigM,0,.8,0,b);box(.62,.58,.55,pigM,0,.9,-.82,b);box(.36,.26,.14,pigD,0,.84,-1.14,b);
+ [-1,1].forEach(s=>box(.18,.2,.08,pigD,s*.2,1.24,-.74,b));box(.08,.08,.3,pigD,0,1.02,.72,b);
+ return{g,k:'pig',r:.95,h:1.15,legs:legSet(b,[[-.26,-.42],[.26,-.42],[-.26,.42],[.26,.42]],.5,.18,.5,pigM,pigD)}}
+function makeHorse(){const g=new THREE.Group(),b=new THREE.Group();g.add(b);
+ box(1,1,2.3,horM,0,1.85,0,b);const n=box(.5,1.1,.55,horM,0,2.55,-1.05,b);n.rotation.x=-.5;
+ box(.46,.46,.95,horM,0,3.05,-1.55,b);box(.14,.7,.5,horD,0,2.75,-.95,b).rotation.x=-.5;
+ const t=box(.16,.9,.16,horD,0,1.85,1.25,b);t.rotation.x=.5;
+ return{g,k:'horse',r:1.4,h:2.6,legs:legSet(b,[[-.32,-.85],[.32,-.85],[-.32,.85],[.32,.85]],1.4,.2,1.4,horM,horD)}}
+function bangTex(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+ x.fillStyle='#e8322a';x.beginPath();x.arc(64,64,58,0,7);x.fill();x.fillStyle='#fff';x.font='bold 96px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('!',64,70);return new THREE.CanvasTexture(c)}
+const bangM=new THREE.SpriteMaterial({map:bangTex(),depthWrite:false});
+function makeWolf(){const g=new THREE.Group(),b=new THREE.Group();g.add(b);
+ box(.7,.62,1.6,wolM,0,1.05,0,b);box(.6,.3,1.2,wolL,0,.82,-.05,b);
+ box(.56,.52,.6,wolM,0,1.3,-1,b);box(.3,.26,.5,wolL,0,1.18,-1.45,b);box(.12,.1,.1,cowB,0,1.28,-1.72,b);
+ [-1,1].forEach(s=>{const e=new THREE.Mesh(new THREE.ConeGeometry(.12,.32,4),wolM);e.position.set(s*.18,1.68,-.95);b.add(e);box(.1,.07,.04,wolE,s*.15,1.42,-1.31,b)});
+ const t=box(.18,.18,.9,wolM,0,1.15,1.1,b);t.rotation.x=-.45;
+ const bang=new THREE.Sprite(bangM);bang.scale.set(1,1,1);bang.position.set(0,2.5,-.6);bang.visible=false;g.add(bang);
+ return{g,k:'wolf',r:.95,h:1.4,bang,legs:legSet(b,[[-.22,-.6],[.22,-.6],[-.22,.6],[.22,.6]],.8,.16,.8,wolM,wolL)}}
 let movers=[];
-function spawnMover(near){
- const hay=Math.random()<(mode=='run'?.6:.45),o=hay?makeHay():makeCow();
+const wrap=a=>Math.atan2(S(a),Math.cos(a)),aim=(o,x,z)=>Math.atan2(-(x-o.x),-(z-o.z));
+function pick(){const r=Math.random(),w=mode=='run'?[.45,.2,.15,.2]:[.35,.25,.25,.15];let s=0;for(let i=0;i<4;i++){s+=w[i];if(r<s)return i}return 0}
+function spawnMover(near,kind){
+ const k=kind??pick(),o=[makeHay,makeCow,makePig,makeHorse,makeWolf][k]();
  const a=head0+(Math.random()-.5)*2.4,d=near?60+Math.random()*90:110+Math.random()*60;
- o.x=pos.x-Math.sin(a)*d;o.z=pos.z-Math.cos(a)*d;
- if(hay){const fx=pos.x-Math.sin(head0)*d*.6,fz=pos.z-Math.cos(head0)*d*.6;o.dir=Math.atan2(-(fx-o.x),-(fz-o.z))+(Math.random()-.5)*.9;o.v=(mode=='run'?8:5)+Math.random()*5}
- else{o.dir=Math.random()*6.28;o.v=0;o.tv=2.5;o.timer=1+Math.random()*3;o.ph=Math.random()*6}
+ o.x=pos.x-Math.sin(a)*d;o.z=pos.z-Math.cos(a)*d;o.ph=Math.random()*6;
+ if(o.k=='hay'||o.k=='horse'){const fx=pos.x-Math.sin(head0)*d*.6,fz=pos.z-Math.cos(head0)*d*.6;
+  o.dir=aim(o,fx,fz)+(Math.random()-.5)*(o.k=='hay'?.9:1.6);o.v=o.k=='hay'?(mode=='run'?8:5)+Math.random()*5:9+Math.random()*5}
+ else{o.dir=Math.random()*6.28;o.v=0;o.tv=o.k=='wolf'?3:2.5;o.timer=1+Math.random()*3}
+ if(o.k=='wolf'){o.st='prowl';o.rest=0}
  o.sh=new THREE.Mesh(shG,shM);o.sh.rotation.x=-Math.PI/2;o.sh.scale.setScalar(o.r);scene.add(o.sh);
  o.g.rotation.y=o.dir;scene.add(o.g);movers.push(o)}
 function clearMovers(){movers.forEach(o=>{scene.remove(o.g);scene.remove(o.sh)});movers=[]}
-function fillMovers(near){const M=Math.floor((mode=='run'?12:8)*dens());while(movers.length<M)spawnMover(near)}
+// wolves start after a distance and grow in number (challenge only)
+function wolfMax(){const s=mode=='run'?250:400;if(dist<s)return 0;return mode=='run'?Math.min(3,1+Math.floor((dist-s)/800)):1}
+function fillMovers(near){const M=Math.floor((mode=='run'?12:8)*dens());let n=0,w=0;for(const o of movers)o.k=='wolf'?w++:n++;
+ for(;n<M;n++)spawnMover(near);for(;w<wolfMax();w++)spawnMover(false,4)}
+function tire(o){o.st='tired';o.timer=3;o.tv=0;o.bang.visible=false}
 function moveMovers(dt){
+ let chased=false;
  for(const o of movers){
   if(o.k=='hay'){o.x-=Math.sin(o.dir)*o.v*dt;o.z-=Math.cos(o.dir)*o.v*dt;o.roll.rotation.x-=o.v*dt/1.05}
-  else{o.timer-=dt;if(o.timer<=0){o.timer=2+Math.random()*4;o.tv=Math.random()<.3?0:2+Math.random()*2.5;o.turn=(Math.random()-.5)*1.4}
-   o.v+=(o.tv-o.v)*Math.min(1,dt*2);o.dir+=(o.turn||0)*dt;o.x-=Math.sin(o.dir)*o.v*dt;o.z-=Math.cos(o.dir)*o.v*dt;
-   o.ph+=o.v*dt*3;o.legs.forEach((l,i)=>l.rotation.x=S(o.ph+(i==0||i==3?0:Math.PI))*.5*Math.min(1,o.v))}
+  else{
+   if(o.k=='wolf'){const d=Math.hypot(pos.x-o.x,pos.z-o.z);
+    if(o.st=='prowl'){o.rest-=dt;if(d<50&&o.rest<=0){o.st='chase';o.timer=4;o.bang.visible=true;o.dir=aim(o,pos.x,pos.z)}}
+    if(o.st=='chase'){o.tv=Math.min(50,spd*(mode=='run'?1.25:1.2)+(mode=='run'?3:2));o.v+=(o.tv-o.v)*Math.min(1,dt*6);
+     const t=wrap(aim(o,pos.x,pos.z)-o.dir);o.dir+=Math.max(-1.1*dt,Math.min(1.1*dt,t));o.timer-=dt;chased=true;if(o.timer<=0||d>90)tire(o)}
+    else if(o.st=='tired'){o.timer-=dt;if(o.timer<=0){o.st='prowl';o.rest=8;o.dir=aim(o,pos.x,pos.z)+Math.PI;o.tv=3;o.turn=0;o.timer=4}}
+    if(o.st!='chase')o.v+=(o.tv-o.v)*Math.min(1,dt*2)}
+   if(o.k=='cow'||o.k=='pig'||(o.k=='wolf'&&o.st=='prowl')){o.timer-=dt;if(o.timer<=0){o.timer=2+Math.random()*4;
+     o.tv=Math.random()<.3?0:o.k=='pig'&&Math.random()<.35?5+Math.random()*2:2+Math.random()*2.5;o.turn=(Math.random()-.5)*1.4}
+    o.v+=(o.tv-o.v)*Math.min(1,dt*2);o.dir+=(o.turn||0)*dt}
+   o.x-=Math.sin(o.dir)*o.v*dt;o.z-=Math.cos(o.dir)*o.v*dt;
+   o.ph+=o.v*dt*(o.k=='pig'?5:o.k=='horse'?1.6:3);const sw=o.k=='horse'||o.st=='chase'?.75:.5;
+   o.legs.forEach((l,i)=>l.rotation.x=S(o.ph+(i==0||i==3?0:Math.PI))*sw*Math.min(1,o.v))}
   const y=hgt(o.x,o.z);o.g.position.set(o.x,y,o.z);o.g.rotation.y=o.dir;o.sh.position.set(o.x,y+.06,o.z);
   o.dead=Math.hypot(o.x-pos.x,o.z-pos.z)>200}
  movers=movers.filter(o=>{if(o.dead){scene.remove(o.g);scene.remove(o.sh)}return!o.dead});
+ $('alert').hidden=!chased;
  fillMovers(false)}
 
 // state
@@ -213,13 +258,13 @@ try{best=Object.assign(best,JSON.parse(localStorage.getItem('meadowBestOpen')||'
 function hud(){$('dist').textContent=Math.floor(dist)+' m';$('best').textContent=Math.floor(best[mode])+' m';
  $('home').textContent=Math.floor(Math.hypot(pos.x,pos.z))+' m';
  const a=Math.atan2(pos.x,pos.z)-head0;$('arw').style.transform=`rotate(${-a}rad)`}
-function showOv(a,b,go,big){const T=$('ovT');T.outerHTML=big?`<h1 id="ovT"></h1>`:`<h2 id="ovT"></h2>`;$('ovT').textContent=a;$('ovP').textContent=b;$('go').textContent=go||'はしる';$('share').hidden=true;$('ov').hidden=false;$('pz').hidden=true}
+function showOv(a,b,go,big){$('alert').hidden=true;const T=$('ovT');T.outerHTML=big?`<h1 id="ovT"></h1>`:`<h2 id="ovT"></h2>`;$('ovT').textContent=a;$('ovP').textContent=b;$('go').textContent=go||'はしる';$('share').hidden=true;$('ov').hidden=false;$('pz').hidden=true}
 function hideOv(){$('ov').hidden=true;$('share').hidden=true;$('pz').hidden=false}
 function saveBest(){try{localStorage.setItem('meadowBestOpen',JSON.stringify(best))}catch(e){}}
 function reset(){saveBest();pos.x=0;pos.z=0;head0=0;turn=0;spd=mode=='zen'?12:15;alt=0;vy=0;jumps=0;dist=0;bump=0;refresh(true);clearMovers();fillMovers(true);
  cam.position.set(0,hgt(0,9)+3.2,9)}
 function setMode(m){mode=m;$('mZen').setAttribute('aria-pressed',m=='zen');$('mRun').setAttribute('aria-pressed',m=='run');state='ready';paused=false;reset();hud();
- showOv('あの丘の向こうへ',m=='zen'?'転がる干し草やうしをよけながら、好きな方向へ。ぶつかっても大丈夫':'転がる干し草、歩くうし、岩にぶつかったら終わり。どんどん速くなるよ','はしる',true)}
+ showOv('あの丘の向こうへ',m=='zen'?'転がる干し草や動物たちをよけながら、好きな方向へ。ぶつかっても大丈夫':'干し草や動物、岩にぶつかったら終わり。オオカミは追いかけてくるよ','はしる',true)}
 function jump(){if(paused){paused=false;hideOv();return}
  if(state!='run'){reset();state='run';hideOv();return}
  if(jumps<2){vy=jumps?8:10;jumps++}}
@@ -240,7 +285,7 @@ $('ov').onclick=()=>jump();
 $('pz').onclick=e=>{e.stopPropagation();e.currentTarget.blur();pause()};
 addEventListener('pagehide',saveBest);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-function crash(){state='over';saveBest();hud();showOv(Math.floor(dist)+' m',(dist>=best[mode]&&dist>0?'ベスト更新！':'ベスト '+Math.floor(best[mode])+' m')+'　ぶつかった！','もう一度');
+function crash(msg){state='over';$('alert').hidden=true;saveBest();hud();showOv(Math.floor(dist)+' m',(dist>=best[mode]&&dist>0?'ベスト更新！':'ベスト '+Math.floor(best[mode])+' m')+'　'+msg,'もう一度');
  share('チャレンジ')}
 function share(m){const sh=$('share'),txt=`「あの丘の向こうへ」${m}モードで ${Math.floor(dist)} m 走った！🐑`;
  sh.href='https://x.com/intent/post?'+new URLSearchParams({text:txt,url:SITE,hashtags:'あの丘の向こうへ'});sh.hidden=false}
@@ -263,11 +308,12 @@ function update(dt){
   for(const c of chunks)for(const o of c.obs){const w=o.th<f;if(w!=o.on&&Math.hypot(o.x-pos.x,o.z-pos.z)>160){o.on=w;o.g.visible=w}}
   for(const c of chunks){if(Math.abs(c.ix*CS-pos.x)>CS*1.2||Math.abs(c.iz*CS-pos.z)>CS*1.2)continue;
    for(const o of c.obs){if(!o.on)continue;const ex=pos.x-o.x,ez=pos.z-o.z,d=Math.hypot(ex,ez),rr=o.r+.55;
-    if(d<rr&&alt<o.h-.2){if(mode=='run'){crash();return}
+    if(d<rr&&alt<o.h-.2){if(mode=='run'){crash('ぶつかった！');return}
      pos.x=o.x+ex/(d||1)*rr;pos.z=o.z+ez/(d||1)*rr;if(bump<=0)bump=.35}}}
   moveMovers(dt);
   for(const o of movers){const ex=pos.x-o.x,ez=pos.z-o.z,d=Math.hypot(ex,ez),rr=o.r+.55;
-   if(d<rr&&alt<o.h-.2){if(mode=='run'){crash();return}
+   if(d<rr&&alt<o.h-.2){if(mode=='run'){crash(o.k=='wolf'?'オオカミにつかまった！':'ぶつかった！');return}
+    if(o.k=='wolf'&&o.st=='chase')tire(o);
     pos.x=o.x+ex/(d||1)*rr;pos.z=o.z+ez/(d||1)*rr;if(bump<=0)bump=.35}}
   hud();
  }
